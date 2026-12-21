@@ -4,7 +4,7 @@ id = "rotate_canvas"
 version = "0.4.0"
 name = "Rotate Canvas"
 tagline = "Rotate the Image Editor view while painting"
-maintainer = "querrieoh "
+maintainer = "querrieoh"
 
 type = "add-on"
 
