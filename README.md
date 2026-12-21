@@ -12,7 +12,7 @@ Developed and tested on Blender 5.3.1 (Linux).
 3. Tick the extension. Restart Blender after installing or updating.
 
 ## Use
-1. Open an Image Editor, create or open an image, and set the mode to **Paint**.
+1. Open the **Texture Painting Tab*, open the *image editor viewport* create or open an image, and set the mode to **Paint**. (won't work without an image!)
 2. Click the **Rotate Canvas** button in the header bar, pick the **Rotate Canvas** tool on the left toolbar, or press **N**, open the **Rotate** tab, and click **Rotated Canvas**.
 3. Set the angle with the slider, drag with the Rotate Canvas tool, or use the -90 / -15 / +15 / +90 buttons. **Reset** returns to 0.
 4. Toggle **Show UV Overlay** in the sidebar or tool settings to keep active mesh UV wireframes visible and rotating with the canvas.
@@ -22,10 +22,10 @@ Shortcuts (active while **Rotated Canvas** is on and mouse is over the image):
 - `5` (or Numpad `5`): reset to 0 degrees (Krita-style)
 - `Ctrl+Left` / `Ctrl+Right`: rotate by 15 degrees (legacy)
 - `Ctrl+Up`: reset to 0 (legacy)
-- Hold `R` and drag (or drag with the **Rotate Canvas** toolbar tool): rotate like turning paper. Hold `Shift` or `Ctrl` to snap to 15 degrees. `Esc` or right-click cancels.
-- `S`: eyedropper, sampling the color under the cursor
+- Hold `R` and drag (or drag with the **Rotate Canvas** toolbar tool): rotates around the center. Hold `Shift` or `Ctrl` to snap to 15 degrees. `Esc` or right-click cancels.
+- `S`: eyedropper,  <-- Currently Broken, might conflict with exis hotkey , use `Shift+X` 
 - `Shift+drag`: smooth (blur) stroke while rotated
-- `Ctrl+drag`: erase
+- `Ctrl+drag`: draw with alternate color (needs to be changed to 'erase')
 
 At 0 degrees the extension steps aside and Blender paints normally.
 
@@ -41,8 +41,9 @@ reopen (rotation resets).
 - Alt+click is ignored while rotated.
 - Rotation is always around the image center, not around the cursor.
 - The rotated view may look slightly rougher than Blender's own display. The painted pixels are not affected.
-- Not tested: physical tablet hardware (pressure logic verified via Blender 5.3.1 `paint.image_paint`), symmetry painting, very large images, other operating systems and Blender versions.
+- Tested with a huion drawing tablet
+- Slight lag, aim to fix in later versions
+- Not tested: , symmetry painting, very large images, other operating systems and Blender versions.
 
-## Why these limits exist
-Blender extensions are Python only. Python cannot change how the Image Editor draws or how its
-tools read the view, so anything Blender draws itself has to be redrawn by the extension.
+## Goals for the next version
+Upgrade the UI, Improve performance, add snazzy images to the github
