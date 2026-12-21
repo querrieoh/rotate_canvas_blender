@@ -1,10 +1,10 @@
 schema_version = "1.0.0"
 
 id = "rotate_canvas"
-version = "0.3.0"
+version = "0.4.0"
 name = "Rotate Canvas"
 tagline = "Rotate the Image Editor view while painting"
-maintainer = "Your Name <you@example.com>"
+maintainer = "querrieoh "
 
 type = "add-on"
 
