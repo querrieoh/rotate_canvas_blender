@@ -13,27 +13,30 @@ Developed and tested on Blender 5.3.1 (Linux).
 
 ## Use
 1. Open an Image Editor, create or open an image, and set the mode to **Paint**.
-2. Press **N**, open the **Rotate** tab, and click **Rotated Canvas**.
-3. Set the angle with the slider or the -90 / -15 / +15 / +90 buttons. **Reset** returns to 0.
+2. Click the **Rotate Canvas** button in the header bar, pick the **Rotate Canvas** tool on the left toolbar, or press **N**, open the **Rotate** tab, and click **Rotated Canvas**.
+3. Set the angle with the slider, drag with the Rotate Canvas tool, or use the -90 / -15 / +15 / +90 buttons. **Reset** returns to 0.
+4. Toggle **Show UV Overlay** in the sidebar or tool settings to keep active mesh UV wireframes visible and rotating with the canvas.
 
-Shortcuts (mouse over the image):
-- Ctrl+Left / Ctrl+Right: rotate by 15 degrees
-- Ctrl+Up: reset to 0
-- Hold R and drag: rotate like turning paper. Hold Shift to snap to 15 degrees. Esc cancels.
-- S: eyedropper, sampling the color under the cursor
-- Shift+drag: smooth (blur) stroke while rotated
-- Ctrl+drag: erase
+Shortcuts (active while **Rotated Canvas** is on and mouse is over the image):
+- `4` / `6` (or Numpad `4` / `6`): rotate by 15 degrees (Krita-style; in View mode while rotated, replaces the `4` zoom preset)
+- `5` (or Numpad `5`): reset to 0 degrees (Krita-style)
+- `Ctrl+Left` / `Ctrl+Right`: rotate by 15 degrees (legacy)
+- `Ctrl+Up`: reset to 0 (legacy)
+- Hold `R` and drag (or drag with the **Rotate Canvas** toolbar tool): rotate like turning paper. Hold `Shift` or `Ctrl` to snap to 15 degrees. `Esc` or right-click cancels.
+- `S`: eyedropper, sampling the color under the cursor
+- `Shift+drag`: smooth (blur) stroke while rotated
+- `Ctrl+drag`: erase
 
 At 0 degrees the extension steps aside and Blender paints normally.
 
 ## Works while rotated
-Brush, Blur, Smear, Fill and Mask tools; eyedropper (S); Shift+drag smooth; Ctrl+drag erase;
-undo and redo; pan and zoom; brush size matches Blender's own strokes; non-square images;
-save and reopen (rotation resets).
+UV layout wireframe overlay (active and selected mesh objects); Brush, Blur, Smear, Fill and Mask tools;
+eyedropper (`S`); `Shift+drag` smooth; `Ctrl+drag` erase; undo and redo; pan and zoom; brush size matches
+Blender's own strokes; non-square images; save and reopen (rotation resets).
 
 ## Known limits
 - Clone does not work while the view is rotated. Selecting it shows the view unrotated.
-- Annotations (blue pen lines) and the UV layout overlay are hidden while rotated. They return at 0 degrees. Nothing is deleted.
+- Annotations (blue pen lines) are hidden while rotated. They return at 0 degrees. Nothing is deleted.
 - Alt+click is ignored while rotated.
 - Rotation is always around the image center, not around the cursor.
 - The rotated view may look slightly rougher than Blender's own display. The painted pixels are not affected.
