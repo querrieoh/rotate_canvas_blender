@@ -215,13 +215,23 @@ def _background_color():
         return FALLBACK_BG
 
 
-def _uv_line_color():
-    """Return a crisp, high-contrast RGBA color for the rotated UV wireframe."""
+def _uv_line_color(space=None):
+    """Match Blender's native Paint-mode UV overlay color (theme uv_shadow, not orange)."""
+    alpha = 0.7
     try:
-        c = bpy.context.preferences.themes[0].image_editor.edge_select
-        return (c[0], c[1], c[2], 0.75)
+        uv_ed = getattr(space, "uv_editor", None)
+        if uv_ed is not None:
+            uv_alpha = float(getattr(uv_ed, "uv_edge_opacity", getattr(uv_ed, "uv_opacity", 1.0)))
+            if 0.0 < uv_alpha <= 1.0:
+                alpha = uv_alpha
     except Exception:
-        return (1.0, 0.85, 0.35, 0.75)
+        pass
+    try:
+        c = bpy.context.preferences.themes[0].image_editor.uv_shadow
+        a = float(c[3]) * alpha if len(c) > 3 else alpha
+        return (c[0], c[1], c[2], a)
+    except Exception:
+        return (0.44, 0.44, 0.44, alpha)
 
 
 def _image_shader(image, texture):
@@ -390,7 +400,7 @@ def _draw_uv_overlay(context, space, region, angle):
     batch = batch_for_shader(shader, 'LINES', {"pos": verts})
     gpu.state.line_width_set(1.0)
     shader.bind()
-    shader.uniform_float("color", _uv_line_color())
+    shader.uniform_float("color", _uv_line_color(space))
     batch.draw(shader)
 
 
@@ -561,18 +571,63 @@ def sample_color(context, area, region, px, py):
     area.tag_redraw()
 
 
+def _use_pressure_size(context):
+    """Return True if the active Image Paint brush modulates radius by pen pressure."""
+    try:
+        paint = getattr(context.tool_settings, "image_paint", None)
+        brush = getattr(paint, "brush", None) if paint is not None else None
+        if brush is None:
+            return False
+        return bool(getattr(brush, "use_pressure_size", False))
+    except Exception:
+        return False
+
+
 def paint_chunk(context, area, region, pts, pressure, mode, tilt=(0.0, 0.0)):
-    """Paint a short run of screen points, mapped back through the rotation."""
+    """Paint a short run of screen points, mapped back through the rotation.
+
+    `pressure` may be a float or a (start, end) pair to interpolate smoothly across `pts`.
+    `tilt` may be an (x, y) pair or ((x0, y0), (x1, y1)) to interpolate smoothly.
+    """
     angle = props(context).angle
     size, source = _brush_size(context)
     field = size
     # The stroke's "size" is a screen RADIUS, while the Size field is a DIAMETER.
     # Measured on 5.3.1: sending the field value gave strokes about twice as wide as native ones.
-    size = size * SIZE_FACTOR
-    _state["size_info"] = f"field {field:.0f}px ({source}) -> sent {size:.1f}"
+    base_size = size * SIZE_FACTOR
+    scale_size_by_pressure = _use_pressure_size(context)
+    _state["size_info"] = f"field {field:.0f}px ({source}) -> sent {base_size:.1f}"
+
+    if isinstance(pressure, (tuple, list)) and len(pressure) == 2:
+        p0, p1 = float(pressure[0]), float(pressure[1])
+    else:
+        p0 = p1 = float(pressure)
+    p0 = max(0.0, min(1.0, p0))
+    p1 = max(0.0, min(1.0, p1))
+
+    if (isinstance(tilt, (tuple, list)) and len(tilt) == 2
+            and isinstance(tilt[0], (tuple, list))):
+        t0 = (float(tilt[0][0]), float(tilt[0][1]))
+        t1 = (float(tilt[1][0]), float(tilt[1][1]))
+    else:
+        t0 = t1 = (float(tilt[0]), float(tilt[1]))
+
     keys = _stroke_keys()
+    count = max(1, len(pts) - 1)
     stroke = []
     for i, (px, py) in enumerate(pts):
+        t = (i / count) if len(pts) > 1 else 1.0
+        elem_p = p0 + (p1 - p0) * t
+        elem_tx = t0[0] + (t1[0] - t0[0]) * t
+        elem_ty = t0[1] + (t1[1] - t0[1]) * t
+        # Blender's paint.image_paint EXEC_DEFAULT does NOT multiply element["size"] by pressure,
+        # even when brush.use_pressure_size is enabled (verified on 5.3.1). Apply it here.
+        if scale_size_by_pressure:
+            elem_size = max(0.5, base_size * elem_p) if elem_p > 0.0 else 0.0
+        else:
+            elem_size = base_size
+        if scale_size_by_pressure and elem_p <= 0.0:
+            continue
         mx, my = screen_to_native(region, px, py, angle)
         element = {
             "name": "",
@@ -581,13 +636,19 @@ def paint_chunk(context, area, region, pts, pressure, mode, tilt=(0.0, 0.0)):
             "mouse": (mx, my),
             "mouse_event": (mx, my),
             "pen_flip": False,
-            "pressure": pressure,
-            "size": size,
+            "pressure": elem_p,
+            "size": elem_size,
             "time": float(i) * 0.01,
-            "x_tilt": float(tilt[0]),
-            "y_tilt": float(tilt[1]),
+            "x_tilt": elem_tx,
+            "y_tilt": elem_ty,
         }
         stroke.append({k: v for k, v in element.items() if k in keys})
+
+    if not stroke:
+        return
+    # Ensure the first emitted element is marked as stroke start after any skipped zero-pressure point.
+    if "is_start" in keys:
+        stroke[0]["is_start"] = True
 
     kwargs = {"stroke": stroke}
     if mode != 'NORMAL':

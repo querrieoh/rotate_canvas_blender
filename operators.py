@@ -62,19 +62,32 @@ class IMAGE_OT_rotate_canvas_toggle(bpy.types.Operator):
         self._painting = False
         self._rotating = False
         self._last = None
+        self._last_pressure = None
+        self._last_tilt = None
         self._mode = 'NORMAL'
 
     def _paint_to(self, context, area, region, px, py, event):
-        pressure = event.pressure if event.pressure > 0.0 else 1.0
+        raw_pressure = float(getattr(event, "pressure", 0.0))
+        is_tablet = bool(getattr(event, "is_tablet", False))
+        if is_tablet:
+            pressure = max(0.0, min(1.0, raw_pressure))
+        else:
+            pressure = max(0.0, min(1.0, raw_pressure)) if raw_pressure > 0.0 else 1.0
+        tilt = tuple(float(v) for v in getattr(event, "tilt", (0.0, 0.0)))
         if self._last is None:
             pts = [(px, py)]
+            p0 = pressure
+            t0 = tilt
         else:
             pts = geometry.interpolate(self._last, (px, py), core.STEP_PX)
             if pts is None:
                 return
-        tilt = getattr(event, "tilt", (0.0, 0.0))
-        core.paint_chunk(context, area, region, pts, pressure, self._mode, tilt)
+            p0 = self._last_pressure if self._last_pressure is not None else pressure
+            t0 = self._last_tilt if self._last_tilt is not None else tilt
+        core.paint_chunk(context, area, region, pts, (p0, pressure), self._mode, (t0, tilt))
         self._last = (px, py)
+        self._last_pressure = pressure
+        self._last_tilt = tilt
 
     # -- event handling
     def modal(self, context, event):

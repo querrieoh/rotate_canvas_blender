@@ -31,8 +31,9 @@ At 0 degrees the extension steps aside and Blender paints normally.
 
 ## Works while rotated
 UV layout wireframe overlay (active and selected mesh objects); Brush, Blur, Smear, Fill and Mask tools;
-eyedropper (`S`); `Shift+drag` smooth; `Ctrl+drag` erase; undo and redo; pan and zoom; brush size matches
-Blender's own strokes; non-square images; save and reopen (rotation resets).
+eyedropper (`S`); `Shift+drag` smooth; `Ctrl+drag` erase; pen pressure (size & strength) and interpolated
+tilt; undo and redo; pan and zoom; brush size matches Blender's own strokes; non-square images; save and
+reopen (rotation resets).
 
 ## Known limits
 - Clone does not work while the view is rotated. Selecting it shows the view unrotated.
@@ -40,7 +41,7 @@ Blender's own strokes; non-square images; save and reopen (rotation resets).
 - Alt+click is ignored while rotated.
 - Rotation is always around the image center, not around the cursor.
 - The rotated view may look slightly rougher than Blender's own display. The painted pixels are not affected.
-- Not tested: tablet pressure and tilt, symmetry painting, very large images, other operating systems and Blender versions.
+- Not tested: physical tablet hardware (pressure logic verified via Blender 5.3.1 `paint.image_paint`), symmetry painting, very large images, other operating systems and Blender versions.
 
 ## Why these limits exist
 Blender extensions are Python only. Python cannot change how the Image Editor draws or how its
