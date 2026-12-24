@@ -48,7 +48,7 @@ class RotateCanvasProps(bpy.types.PropertyGroup):
         description="Use the GPU‑based paint‑through‑rotation path (experimental). Falls back to the native Blender paint operator if disabled or on unsupported hardware.",
         default=False,
         update=_redraw,
-    ),
+    )
 
 
 @persistent
