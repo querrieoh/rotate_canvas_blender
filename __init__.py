@@ -69,7 +69,7 @@ def _on_load(_dummy):
     """Reset transient rotation state when a .blend file is opened."""
     try:
         core.bump_session()
-    except Exception as exc:
+    except Exception:
         core.log("ERROR resetting rotate-canvas session on load: " + traceback.format_exc())
 
     for wm in tuple(bpy.data.window_managers):
@@ -78,7 +78,7 @@ def _on_load(_dummy):
             if props is not None:
                 props.enabled = False
                 props.angle = 0.0
-        except Exception as exc:
+        except Exception:
             core.log(
                 "ERROR resetting rotate-canvas properties on load: "
                 + traceback.format_exc()
@@ -126,13 +126,11 @@ def register():
         core.install_draw_handler()
         _state["draw_handler_installed"] = True
 
-        if ui.view_menu_draw not in bpy.types.IMAGE_MT_view._dyn_ui_initialize():
-            bpy.types.IMAGE_MT_view.append(ui.view_menu_draw)
-            _state["view_menu_added"] = True
+        bpy.types.IMAGE_MT_view.append(ui.view_menu_draw)
+        _state["view_menu_added"] = True
 
-        if ui.header_draw not in bpy.types.IMAGE_HT_header._dyn_ui_initialize():
-            bpy.types.IMAGE_HT_header.append(ui.header_draw)
-            _state["header_added"] = True
+        bpy.types.IMAGE_HT_header.append(ui.header_draw)
+        _state["header_added"] = True
 
         ui.register_tools()
         _state["tools_registered"] = True
@@ -168,8 +166,7 @@ def unregister():
 
     if _state["header_added"]:
         try:
-            if ui.header_draw in bpy.types.IMAGE_HT_header:
-                bpy.types.IMAGE_HT_header.remove(ui.header_draw)
+            bpy.types.IMAGE_HT_header.remove(ui.header_draw)
         except Exception:
             core.log("ERROR removing rotate-canvas header: " + traceback.format_exc())
         finally:
@@ -177,8 +174,7 @@ def unregister():
 
     if _state["view_menu_added"]:
         try:
-            if ui.view_menu_draw in bpy.types.IMAGE_MT_view:
-                bpy.types.IMAGE_MT_view.remove(ui.view_menu_draw)
+            bpy.types.IMAGE_MT_view.remove(ui.view_menu_draw)
         except Exception:
             core.log("ERROR removing rotate-canvas view menu entry: " + traceback.format_exc())
         finally:
@@ -197,8 +193,7 @@ def unregister():
 
     for cls in reversed(_state["registered_classes"]):
         try:
-            if hasattr(bpy.types, cls.__name__):
-                bpy.utils.unregister_class(cls)
+            bpy.utils.unregister_class(cls)
         except Exception:
             core.log(
                 "ERROR unregistering rotate-canvas class " + cls.__name__ + ": "
