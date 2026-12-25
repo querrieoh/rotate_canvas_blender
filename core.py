@@ -435,4 +435,140 @@ def draw_callback():
 def install_draw_handler():
     if _state["handle"] is None:
         _state["handle"] = bpy.types.SpaceImageEditor.draw_handler_add(
-  ... (truncated for brevity) ...
+            draw_callback, (), 'WINDOW', 'POST_PIXEL')
+
+
+def remove_draw_handler():
+    if _state["handle"] is not None:
+        try:
+            bpy.types.SpaceImageEditor.draw_handler_remove(_state["handle"], 'WINDOW')
+        except Exception:
+            pass
+        _state["handle"] = None
+    _state["uv_cache"] = {"key": None, "time": 0.0, "edges": []}
+
+
+# ------------------------------------------------------------------ painting
+def _stroke_keys():
+    if _state["stroke_keys"] is None:
+        keys = set(bpy.types.OperatorStrokeElement.bl_rna.properties.keys())
+        keys.discard("rna_type")
+        _state["stroke_keys"] = keys
+    return _state["stroke_keys"]
+
+
+def _brush_size(context):
+    """Return the size currently shown for the active image-paint brush."""
+    tool_settings = context.tool_settings
+    paint = getattr(tool_settings, "image_paint", None)
+    brush = getattr(paint, "brush", None) if paint is not None else None
+    try:
+        unified = getattr(paint, "unified_paint_settings", None)
+        if unified is not None and float(unified.size) > 0:
+            return float(unified.size)
+    except Exception:
+        pass
+    try:
+        unified = getattr(tool_settings, "unified_paint_settings", None)
+        if unified is not None and unified.use_unified_size:
+            return float(unified.size)
+    except Exception:
+        pass
+    if brush is not None:
+        return float(brush.size)
+    return 50.0
+
+
+def image_paint_modes():
+    """Return the stroke modes supported by this Blender version."""
+    try:
+        props_ = bpy.ops.paint.image_paint.get_rna_type().properties
+        return [item.identifier for item in props_["mode"].enum_items]
+    except Exception:
+        return []
+
+
+def begin_smooth(context):
+    """Set up a smooth stroke, returning the mode and any brush state to restore."""
+    if "SMOOTH" in image_paint_modes():
+        return "SMOOTH", None
+
+    paint = getattr(context.tool_settings, "image_paint", None)
+    brush = getattr(paint, "brush", None) if paint is not None else None
+    if brush is not None and hasattr(brush, "image_brush_type"):
+        try:
+            old_type = brush.image_brush_type
+            brush.image_brush_type = 'SOFTEN'
+            return 'NORMAL', (brush, old_type)
+        except Exception as exc:
+            log(f"SMOOTH brush change failed: {exc}")
+    return None, None
+
+
+def end_smooth(token):
+    if token:
+        try:
+            token[0].image_brush_type = token[1]
+        except Exception as exc:
+            log(f"SMOOTH brush restore failed: {exc}")
+
+
+def sample_color(context, area, region, px, py):
+    """Sample the image color under the cursor, accounting for canvas rotation."""
+    mx, my = screen_to_native(region, px, py, props(context).angle)
+    with context.temp_override(window=context.window, area=area, region=region,
+                               space_data=area.spaces.active):
+        bpy.ops.paint.sample_color(
+            'EXEC_DEFAULT', location=(int(round(mx)), int(round(my))))
+    area.tag_redraw()
+
+
+def _use_pressure_size(context):
+    paint = getattr(context.tool_settings, "image_paint", None)
+    brush = getattr(paint, "brush", None) if paint is not None else None
+    return bool(getattr(brush, "use_pressure_size", False)) if brush is not None else False
+
+
+def paint_samples(context, area, region, samples, mode):
+    """Paint screen-space samples after mapping them through the canvas rotation."""
+    if not samples:
+        return
+
+    base_size = _brush_size(context) * SIZE_FACTOR
+    pressure_size = _use_pressure_size(context)
+    angle = props(context).angle
+    keys = _stroke_keys()
+    stroke = []
+
+    for i, (px, py, pressure, tilt_x, tilt_y) in enumerate(samples):
+        pressure = max(0.0, min(1.0, float(pressure)))
+        if pressure_size and pressure <= 0.0:
+            continue
+        mx, my = screen_to_native(region, px, py, angle)
+        element = {
+            "name": "",
+            "is_start": i == 0,
+            "location": (0.0, 0.0, 0.0),
+            "mouse": (mx, my),
+            "mouse_event": (mx, my),
+            "pen_flip": False,
+            "pressure": pressure,
+            "size": max(0.5, base_size * pressure) if pressure_size else base_size,
+            "time": float(i) * 0.01,
+            "x_tilt": float(tilt_x),
+            "y_tilt": float(tilt_y),
+        }
+        stroke.append({key: value for key, value in element.items() if key in keys})
+
+    if not stroke:
+        return
+    if "is_start" in keys:
+        stroke[0]["is_start"] = True
+
+    kwargs = {"stroke": stroke}
+    if mode != 'NORMAL':
+        kwargs["mode"] = mode
+    with context.temp_override(window=context.window, area=area, region=region,
+                               space_data=area.spaces.active):
+        bpy.ops.paint.image_paint('EXEC_DEFAULT', **kwargs)
+    area.tag_redraw()
