@@ -11,6 +11,7 @@ from . import core, geometry
 ARROW_STEP_DEG = 15.0
 SNAP_DEG = 15.0
 MOVE_EVENTS = {'MOUSEMOVE', 'INBETWEEN_MOUSEMOVE'}
+PAINT_FLUSH_INTERVAL = 1.0 / 60.0
 
 
 class IMAGE_OT_rotate_canvas_toggle(bpy.types.Operator):
@@ -58,6 +59,16 @@ class IMAGE_OT_rotate_canvas_toggle(bpy.types.Operator):
     def _reset_interaction(self):
         core.end_smooth(getattr(self, "_smooth_token", None))
         self._smooth_token = None
+        timer = getattr(self, "_paint_timer", None)
+        manager = getattr(self, "_timer_manager", None)
+        if timer is not None and manager is not None:
+            try:
+                manager.event_timer_remove(timer)
+            except Exception as exc:
+                core.log(f"ERROR removing paint timer: {exc}")
+        self._paint_timer = None
+        self._timer_manager = None
+        self._pending_samples = []
         self._area = None
         self._painting = False
         self._rotating = False
@@ -84,10 +95,25 @@ class IMAGE_OT_rotate_canvas_toggle(bpy.types.Operator):
                 return
             p0 = self._last_pressure if self._last_pressure is not None else pressure
             t0 = self._last_tilt if self._last_tilt is not None else tilt
-        core.paint_chunk(context, area, region, pts, (p0, pressure), self._mode, (t0, tilt))
+        count = max(1, len(pts) - 1)
+        start = 0 if not self._pending_samples else 1
+        for i, (x, y) in enumerate(pts[start:], start=start):
+            t = i / count if len(pts) > 1 else 1.0
+            sample_pressure = p0 + (pressure - p0) * t
+            sample_tilt = (
+                t0[0] + (tilt[0] - t0[0]) * t,
+                t0[1] + (tilt[1] - t0[1]) * t,
+            )
+            self._pending_samples.append((x, y, sample_pressure, *sample_tilt))
         self._last = (px, py)
         self._last_pressure = pressure
         self._last_tilt = tilt
+
+    def _flush_paint(self, context, area, region):
+        if not self._pending_samples:
+            return
+        samples, self._pending_samples = self._pending_samples, []
+        core.paint_samples(context, area, region, samples, self._mode)
 
     # -- event handling
     def modal(self, context, event):
@@ -149,7 +175,12 @@ class IMAGE_OT_rotate_canvas_toggle(bpy.types.Operator):
                 p.angle = geometry.wrap(new)
                 return {'RUNNING_MODAL'}
             if event.type == 'LEFTMOUSE' and event.value == 'RELEASE':
+                self._flush_paint(context, area, region)
                 self._reset_interaction()
+                return {'RUNNING_MODAL'}
+            if (event.type == 'TIMER'
+                    and event.timer == getattr(self, "_paint_timer", None)):
+                self._flush_paint(context, area, region)
                 return {'RUNNING_MODAL'}
             if event.type in {'ESC', 'RIGHTMOUSE'} and event.value == 'PRESS':
                 p.angle = self._angle0
@@ -205,6 +236,10 @@ class IMAGE_OT_rotate_canvas_toggle(bpy.types.Operator):
                 self._painting = True
                 self._area = area
                 self._last = None
+                self._pending_samples = []
+                self._timer_manager = context.window_manager
+                self._paint_timer = context.window_manager.event_timer_add(
+                    PAINT_FLUSH_INTERVAL, window=context.window)
                 if event.shift and not event.ctrl:
                     mode, token = core.begin_smooth(context)
                     if mode is None:

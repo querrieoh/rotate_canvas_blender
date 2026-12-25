@@ -42,8 +42,8 @@ reopen (rotation resets).
 - Rotation is always around the image center, not around the cursor.
 - The rotated view may look slightly rougher than Blender's own display. The painted pixels are not affected.
 - Tested with a huion drawing tablet
-- Slight lag, aim to fix in later versions
+- Paint samples are batched at 60 Hz to reduce operator overhead; this can add up to one frame of update latency.
 - Not tested: , symmetry painting, very large images, other operating systems and Blender versions.
 
 ## Goals for the next version
-Upgrade the UI, Improve performance, add snazzy images to the github
+Upgrade the UI and add snazzy images to the github.

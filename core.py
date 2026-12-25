@@ -583,12 +583,10 @@ def _use_pressure_size(context):
         return False
 
 
-def paint_chunk(context, area, region, pts, pressure, mode, tilt=(0.0, 0.0)):
-    """Paint a short run of screen points, mapped back through the rotation.
-
-    `pressure` may be a float or a (start, end) pair to interpolate smoothly across `pts`.
-    `tilt` may be an (x, y) pair or ((x0, y0), (x1, y1)) to interpolate smoothly.
-    """
+def paint_samples(context, area, region, samples, mode):
+    """Paint screen-space samples, each containing x, y, pressure, and x/y tilt."""
+    if not samples:
+        return
     angle = props(context).angle
     size, source = _brush_size(context)
     field = size
@@ -598,28 +596,12 @@ def paint_chunk(context, area, region, pts, pressure, mode, tilt=(0.0, 0.0)):
     scale_size_by_pressure = _use_pressure_size(context)
     _state["size_info"] = f"field {field:.0f}px ({source}) -> sent {base_size:.1f}"
 
-    if isinstance(pressure, (tuple, list)) and len(pressure) == 2:
-        p0, p1 = float(pressure[0]), float(pressure[1])
-    else:
-        p0 = p1 = float(pressure)
-    p0 = max(0.0, min(1.0, p0))
-    p1 = max(0.0, min(1.0, p1))
-
-    if (isinstance(tilt, (tuple, list)) and len(tilt) == 2
-            and isinstance(tilt[0], (tuple, list))):
-        t0 = (float(tilt[0][0]), float(tilt[0][1]))
-        t1 = (float(tilt[1][0]), float(tilt[1][1]))
-    else:
-        t0 = t1 = (float(tilt[0]), float(tilt[1]))
-
     keys = _stroke_keys()
-    count = max(1, len(pts) - 1)
+    cx, cy, _, _ = image_center(region)
+    c, s = math.cos(angle), math.sin(angle)
     stroke = []
-    for i, (px, py) in enumerate(pts):
-        t = (i / count) if len(pts) > 1 else 1.0
-        elem_p = p0 + (p1 - p0) * t
-        elem_tx = t0[0] + (t1[0] - t0[0]) * t
-        elem_ty = t0[1] + (t1[1] - t0[1]) * t
+    for i, (px, py, pressure, tilt_x, tilt_y) in enumerate(samples):
+        elem_p = max(0.0, min(1.0, float(pressure)))
         # Blender's paint.image_paint EXEC_DEFAULT does NOT multiply element["size"] by pressure,
         # even when brush.use_pressure_size is enabled (verified on 5.3.1). Apply it here.
         if scale_size_by_pressure:
@@ -628,7 +610,9 @@ def paint_chunk(context, area, region, pts, pressure, mode, tilt=(0.0, 0.0)):
             elem_size = base_size
         if scale_size_by_pressure and elem_p <= 0.0:
             continue
-        mx, my = screen_to_native(region, px, py, angle)
+        dx, dy = px - cx, py - cy
+        mx = cx + dx * c + dy * s
+        my = cy - dx * s + dy * c
         element = {
             "name": "",
             "is_start": i == 0,
@@ -639,8 +623,8 @@ def paint_chunk(context, area, region, pts, pressure, mode, tilt=(0.0, 0.0)):
             "pressure": elem_p,
             "size": elem_size,
             "time": float(i) * 0.01,
-            "x_tilt": elem_tx,
-            "y_tilt": elem_ty,
+            "x_tilt": float(tilt_x),
+            "y_tilt": float(tilt_y),
         }
         stroke.append({k: v for k, v in element.items() if k in keys})
 
