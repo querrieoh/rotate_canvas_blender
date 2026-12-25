@@ -28,7 +28,6 @@ _state = {
     "modal_session": None,
     "stroke_keys": None,
     "error": "",
-    "size_info": "-",
     "uv_cache": {"key": None, "time": 0.0, "edges": []},
 }
 
@@ -86,10 +85,6 @@ def clear_error():
     _state["error"] = ""
 
 
-def size_info():
-    return _state["size_info"]
-
-
 def last_error():
     return _state["error"]
 
@@ -104,18 +99,6 @@ def log(message):
         tb.write("\n".join(lines) + "\n")
     except Exception:
         pass
-
-
-def modal_ops_text(context):
-    """Names of operators currently running modal in this window (diagnostic)."""
-    try:
-        win = context.window
-        ops = getattr(win, "modal_operators", None)
-        if ops is None:
-            return None
-        return ", ".join(op.bl_idname for op in ops) or "none"
-    except Exception as exc:
-        return f"err({exc})"
 
 
 # ------------------------------------------------------------------ state queries
@@ -475,51 +458,28 @@ def _stroke_keys():
 
 
 def _brush_size(context):
-    """Return (size, source). The Size field in Blender 5.3 follows paint.unified_paint_settings.size
-    (confirmed by the 0.1.9 readout), even when use_unified_size reads False."""
+    """Return the size field used by Blender's active Image Paint brush."""
     ts = context.tool_settings
     paint = getattr(ts, "image_paint", None)
     brush = getattr(paint, "brush", None) if paint is not None else None
     try:
         ups = getattr(paint, "unified_paint_settings", None)
         if ups is not None and float(ups.size) > 0:
-            return float(ups.size), "unified"
+            return float(ups.size)
     except Exception:
         pass
     try:
         ups = getattr(ts, "unified_paint_settings", None)
         if ups is not None and ups.use_unified_size:
-            return float(ups.size), "unified-ts"
+            return float(ups.size)
     except Exception:
         pass
     try:
         if brush is not None:
-            return float(brush.size), "brush"
+            return float(brush.size)
     except Exception:
         pass
-    return 50.0, "fallback"
-
-
-def size_probe(context):
-    """Live readout of every size value Blender exposes, to compare with the Size field."""
-    ts = context.tool_settings
-    paint = getattr(ts, "image_paint", None)
-    brush = getattr(paint, "brush", None) if paint is not None else None
-    ups = getattr(paint, "unified_paint_settings", None) if paint is not None else None
-
-    def grab(obj, attr):
-        if obj is None:
-            return "-"
-        try:
-            v = getattr(obj, attr)
-            return f"{v:g}" if not isinstance(v, bool) else str(v)
-        except Exception:
-            return "?"
-
-    line1 = f"brush.size={grab(brush, 'size')}  brush.unproj={grab(brush, 'unprojected_size')}"
-    line2 = (f"unified.size={grab(ups, 'size')}  unified.unproj={grab(ups, 'unprojected_size')}"
-             f"  use_unified={grab(ups, 'use_unified_size')}")
-    return line1, line2
+    return 50.0
 
 
 def image_paint_modes():
@@ -588,14 +548,11 @@ def paint_samples(context, area, region, samples, mode):
     if not samples:
         return
     angle = props(context).angle
-    size, source = _brush_size(context)
-    field = size
+    size = _brush_size(context)
     # The stroke's "size" is a screen RADIUS, while the Size field is a DIAMETER.
     # Measured on 5.3.1: sending the field value gave strokes about twice as wide as native ones.
     base_size = size * SIZE_FACTOR
     scale_size_by_pressure = _use_pressure_size(context)
-    _state["size_info"] = f"field {field:.0f}px ({source}) -> sent {base_size:.1f}"
-
     keys = _stroke_keys()
     cx, cy, _, _ = image_center(region)
     c, s = math.cos(angle), math.sin(angle)

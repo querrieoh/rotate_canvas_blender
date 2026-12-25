@@ -155,13 +155,6 @@ class IMAGE_OT_rotate_canvas_toggle(bpy.types.Operator):
         inside = core.over_canvas(area, region, mx, my)
         can_rotate = core.can_view_rotate(context, space)
 
-        if event.type == 'LEFTMOUSE' and event.value == 'PRESS':
-            core.log(f"PRESS mouse=({mx},{my}) p=({px:.0f},{py:.0f}) inside={inside} "
-                     f"active={core.is_active(context, space)} ui_mode={space.ui_mode} "
-                     f"tool={core.tool_idname(context)} angle={math.degrees(p.angle):.1f} "
-                     f"r_held={self._r_held} painting={self._painting} rotating={self._rotating} "
-                     f"region=({region.x},{region.y},{region.width},{region.height})")
-
         # --- dragging to rotate (hold R or use Rotate Canvas tool, drag with left mouse) ---
         if self._rotating:
             if event.type == 'R' and event.value == 'RELEASE':

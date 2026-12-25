@@ -14,7 +14,7 @@ Developed and tested on Blender 5.3.1 (Linux).
 ## Use
 1. Open the **Texture Painting Tab*, open the *image editor viewport* create or open an image, and set the mode to **Paint**. (won't work without an image!)
 2. Click the **Rotate Canvas** button in the header bar, pick the **Rotate Canvas** tool on the left toolbar, or press **N**, open the **Rotate** tab, and click **Rotated Canvas**.
-3. Set the angle with the slider, drag with the Rotate Canvas tool, or use the -90 / -15 / +15 / +90 buttons. **Reset** returns to 0.
+3. Set the angle with the slider or drag with the Rotate Canvas tool. **Reset** returns to 0.
 4. Toggle **Show UV Overlay** in the sidebar or tool settings to keep active mesh UV wireframes visible and rotating with the canvas.
 
 Shortcuts (active while **Rotated Canvas** is on and mouse is over the image):

@@ -1,11 +1,20 @@
 """Sidebar panel, header button, left-toolbar tool, and View-menu entry."""
 
-import math
-
 import bpy
 from bpy.types import WorkSpaceTool
 
 from . import core
+
+
+def _draw_controls(layout, context):
+    p = core.props(context)
+    layout.operator("image.rotate_canvas_toggle", text="Rotated Canvas", depress=p.enabled)
+
+    controls = layout.row(align=True)
+    controls.enabled = p.enabled
+    controls.prop(p, "angle", text="Angle")
+    controls.operator("image.rotate_canvas_reset", text="", icon='LOOP_BACK')
+    layout.prop(p, "show_uv_overlay", text="Show UV Overlay")
 
 
 class IMAGE_PT_rotate_canvas(bpy.types.Panel):
@@ -20,17 +29,7 @@ class IMAGE_PT_rotate_canvas(bpy.types.Panel):
         p = core.props(context)
         space = context.space_data
 
-        layout.operator("image.rotate_canvas_toggle", text="Rotated Canvas", depress=p.enabled)
-
-        col = layout.column()
-        col.enabled = p.enabled
-        col.prop(p, "angle", text="Angle")
-        col.prop(p, "show_uv_overlay", text="Show UV Overlay")
-        row = col.row(align=True)
-        for degrees in (-90, -15, 15, 90):
-            op = row.operator("image.rotate_canvas_by", text=f"{degrees:+d}\u00b0")
-            op.degrees = degrees
-        col.operator("image.rotate_canvas_reset", text="Reset", icon='LOOP_BACK')
+        _draw_controls(layout, context)
 
         if p.enabled and space is not None:
             if space.ui_mode not in core.VIEW_MODES:
@@ -43,23 +42,6 @@ class IMAGE_PT_rotate_canvas(bpy.types.Panel):
             err.alert = True
             err.label(text="Last error:", icon='ERROR')
             err.label(text=core.last_error())
-
-        box = layout.box()
-        box.label(text="Krita-style shortcuts:")
-        box.label(text="4 / 6: rotate -15\u00b0 / +15\u00b0")
-        box.label(text="5: reset to 0\u00b0")
-        box.label(text="Hold R + drag: rotate (Shift snaps)")
-        box.label(text="Ctrl+Left / Right / Up: legacy")
-
-        small = layout.column()
-        small.scale_y = 0.8
-        small.label(text=f"Active tool: {core.tool_idname(context) or '-'}")
-        small.label(text=f"Brush size sent: {core.size_info()}")
-        l1, l2 = core.size_probe(context)
-        small.label(text=l1)
-        small.label(text=l2)
-        small.label(text="Rotate Canvas v0.3.0")
-        small.label(text=f"Modal ops: {core.modal_ops_text(context) or 'n/a'}")
 
 
 class IMAGE_WT_rotate_canvas(WorkSpaceTool):
@@ -75,13 +57,7 @@ class IMAGE_WT_rotate_canvas(WorkSpaceTool):
     )
 
     def draw_settings(context, layout, tool):
-        p = core.props(context)
-        layout.operator("image.rotate_canvas_toggle", text="", icon='DRIVER_ROTATIONAL_DIFFERENCE', depress=p.enabled)
-        sub = layout.row(align=True)
-        sub.enabled = p.enabled
-        sub.prop(p, "angle", text="")
-        sub.operator("image.rotate_canvas_reset", text="", icon='LOOP_BACK')
-        layout.prop(p, "show_uv_overlay", text="UV")
+        _draw_controls(layout, context)
 
 
 def header_draw(self, context):
@@ -91,22 +67,15 @@ def header_draw(self, context):
     p = core.props(context)
     row = self.layout.row(align=True)
     row.enabled = space.image is not None and space.ui_mode in core.VIEW_MODES
+    row.operator(
+        "image.rotate_canvas_toggle",
+        text="",
+        icon='DRIVER_ROTATIONAL_DIFFERENCE',
+        depress=p.enabled,
+    )
     if p.enabled:
-        deg = round(math.degrees(p.angle))
-        row.operator(
-            "image.rotate_canvas_toggle",
-            text=f"{deg}\u00b0",
-            icon='DRIVER_ROTATIONAL_DIFFERENCE',
-            depress=True,
-        )
+        row.prop(p, "angle", text="")
         row.operator("image.rotate_canvas_reset", text="", icon='LOOP_BACK')
-    else:
-        row.operator(
-            "image.rotate_canvas_toggle",
-            text="",
-            icon='DRIVER_ROTATIONAL_DIFFERENCE',
-            depress=False,
-        )
 
 
 def view_menu_draw(self, context):
