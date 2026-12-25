@@ -184,10 +184,15 @@ class IMAGE_OT_rotate_canvas_toggle(bpy.types.Operator):
         # --- stroke in progress ---
         if self._painting:
             if event.type == 'LEFTMOUSE' and event.value == 'RELEASE':
+                self._flush_paint(context, area, region)
                 self._reset_interaction()
                 return {'RUNNING_MODAL'}
             if event.type in MOVE_EVENTS:
                 self._paint_to(context, area, region, px, py, event)
+                return {'RUNNING_MODAL'}
+            if (event.type == 'TIMER'
+                    and event.timer == getattr(self, "_paint_timer", None)):
+                self._flush_paint(context, area, region)
                 return {'RUNNING_MODAL'}
             return {'PASS_THROUGH'}
 
